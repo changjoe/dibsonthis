@@ -1,0 +1,14 @@
+services:
+  wishlist:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - wishlist-data:/data
+    environment:
+      # Set to 1 when running behind a reverse proxy (Caddy, nginx, Cloudflare
+      # Tunnel) so rate limiting sees real client IPs.
+      TRUST_PROXY: "0"
+    restart: unless-stopped
+volumes:
+  wishlist-data:

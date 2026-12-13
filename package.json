@@ -1,0 +1,20 @@
+{
+  "name": "wishlist",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Occasion wishlists with a share page for friends and family. Static front end + swappable storage (browser, Supabase, self-hosted SQLite).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/server.js",
+    "dev": "npx --yes serve web -l 5173",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.mjs",
+    "import": "node --disable-warning=ExperimentalWarning server/import.js",
+    "test:ui": "node --disable-warning=ExperimentalWarning test/ui-smoke.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

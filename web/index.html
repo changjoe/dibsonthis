@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <!-- connect-src https: lets the page reach Supabase (or any https API you point config.js at). -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Wishlist</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="config.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/"><img src="favicon.svg" alt="" width="24" height="24"> Wishlist</a>
+    <span id="mode-badge" class="mode-badge" hidden></span>
+  </header>
+  <main id="app" class="container" aria-live="polite">
+    <p class="muted">Loading…</p>
+    <noscript>This app needs JavaScript.</noscript>
+  </main>
+  <div id="toasts" class="toasts" role="status"></div>
+</body>
+</html>
