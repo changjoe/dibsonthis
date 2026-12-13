@@ -71,18 +71,18 @@ end $$;
 -- ---------------------------------------------------------------- helpers
 
 create or replace function public._wl_hash(p text) returns text
-language sql immutable as $$
+language sql immutable set search_path = public, pg_temp as $$
   select encode(sha256(convert_to(p, 'UTF8')), 'hex')
 $$;
 
 create or replace function public._wl_token(p_hex_len int) returns text
-language sql volatile as $$
+language sql volatile set search_path = public, pg_temp as $$
   select substr(replace(gen_random_uuid()::text, '-', '') ||
                 replace(gen_random_uuid()::text, '-', ''), 1, p_hex_len)
 $$;
 
 create or replace function public._wl_nz(p text) returns text
-language sql immutable as $$
+language sql immutable set search_path = public, pg_temp as $$
   select nullif(btrim(p), '')
 $$;
 
@@ -137,7 +137,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
 $$;
 
 create or replace function public._wl_item_json(p_item public.items)
-returns jsonb language sql stable as $$
+returns jsonb language sql stable set search_path = public, pg_temp as $$
   select jsonb_build_object('id', p_item.id, 'position', p_item.position, 'name', p_item.name,
     'url', p_item.url, 'image', p_item.image, 'notes', p_item.notes,
     'claimed', p_item.claimed_at is not null, 'claimed_at', p_item.claimed_at,

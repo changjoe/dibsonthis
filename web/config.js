@@ -10,8 +10,8 @@
 //   backend: 'server'    A self-hosted server on another origin, e.g.
 //                        serverUrl: 'https://wishlist.example.com'
 window.WISHLIST_CONFIG = {
-  backend: 'local',
-  supabaseUrl: '',   // e.g. 'https://abcdefghijkl.supabase.co'
-  supabaseKey: '',   // e.g. 'sb_publishable_...' or the legacy anon key 'eyJ...'
+  backend: 'supabase',
+  supabaseUrl: 'https://zkilsqccdpwmbhbazech.supabase.co',
+  supabaseKey: 'sb_publishable_ZgCjkXYJ--6bFgBGNa1Jow_rTfNEPG3', // publishable key, safe to commit
   serverUrl: '',
 };
