@@ -349,3 +349,25 @@ begin
     end if;
   end loop;
 end $$;
+
+-- Grant the API functions to the Supabase API roles explicitly, so the app
+-- works even if the project turned off "Automatically expose new tables" or
+-- revoked Postgres' default EXECUTE grant to PUBLIC.
+do $$
+declare r record;
+begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then
+    return;
+  end if;
+  for r in
+    select p.oid::regprocedure as sig
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = any (array[
+      'create_list', 'get_admin_list', 'update_list', 'delete_list',
+      'save_item', 'delete_item', 'reorder_items', 'reply_comment',
+      'delete_comment', 'get_shared_list', 'claim_item', 'unclaim_item',
+      'add_comment'])
+  loop
+    execute format('grant execute on function %s to anon, authenticated', r.sig);
+  end loop;
+end $$;

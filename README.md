@@ -48,6 +48,7 @@ GitHub Pages only serves static files, but claims and questions have to be share
 ### 2a. Create the Supabase backend
 
 1. Create a free account and a new project at https://supabase.com (any region near you; save the database password somewhere safe).
+   On the project settings screen, keep **Enable Data API** on, because the app calls the API. **Automatically expose new tables** and **automatic RLS** can be on or off: the schema turns on RLS and sets its own grants either way.
 2. In the project, open **SQL Editor**, paste the whole of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. It’s safe to run again after you pull a newer version.
 3. Open **Project Settings → API Keys** (older dashboards: **Settings → API**) and copy:
    - the **Project URL**, like `https://abcdefghijkl.supabase.co`
@@ -179,7 +180,7 @@ I chose inline storage for Supabase on purpose. Supabase Storage would need eith
 
 ### Security
 
-- **Supabase:** RLS is enabled on all tables with **no policies**, and table privileges are revoked from `anon` and `authenticated`, so the public key can’t `select` or `insert` anything directly. The only surface is the `SECURITY DEFINER` functions (with a fixed `search_path`), and the internal `_wl_*` helpers have `EXECUTE` revoked. The tests assert that the `anon` role gets `permission denied` on tables and helpers.
+- **Supabase:** RLS is enabled on all tables with **no policies**, and table privileges are revoked from `anon` and `authenticated`, so the public key can’t `select` or `insert` anything directly. The only surface is the `SECURITY DEFINER` functions (with a fixed `search_path`), and the internal `_wl_*` helpers have `EXECUTE` revoked. The API functions are granted to `anon` and `authenticated` explicitly, so they don't depend on Postgres' default `EXECUTE` grant or the project's auto-expose setting. The tests assert that the `anon` role gets `permission denied` on tables and helpers.
 - **Input:** links must be `http(s)`, images must be `https`, `data:image/…` or this server’s `/uploads/…`, and lengths are capped. All of this is enforced in the database or server, not only the UI.
 - **Output:** the UI builds the DOM with `textContent` only (no `innerHTML`). The page ships a CSP (`script-src 'self'`, no inline script or style). External links open with `rel="noopener noreferrer"`, and images load with `referrerpolicy="no-referrer"`.
 - **Abuse:** the self-hosted server rate-limits anonymous writes per IP, and both backends cap items per list (500) and comments per item (200). Supabase has no per-IP limiting in this design. Anyone with a share link could spam comments, and the creator can delete them. If that matters, add rate limiting in front of the API or self-host.
