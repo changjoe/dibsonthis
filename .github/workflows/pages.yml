@@ -1,34 +1,75 @@
-# Tests, then publishes the web/ folder to GitHub Pages on every push to main.
+# CI + deploy.
+#   test   - contract tests on every backend: browser storage, self-hosted SQLite
+#            server, and supabase/schema.sql in a real Postgres 16; then the UI smoke test.
+#   docker - builds the self-hosting image and checks it serves the app.
+#   deploy - publishes web/ to GitHub Pages (pushes to main only, after both pass).
 # One-time setup: repo Settings > Pages > Build and deployment > Source: "GitHub Actions".
-name: Deploy to GitHub Pages
+name: CI and deploy to GitHub Pages
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PG_TEST_DSN: postgresql://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm test
+          cache: npm
+      - run: npm ci
+      - name: Load the Supabase schema (with Supabase's API roles)
+        run: |
+          psql "$PG_TEST_DSN" -v ON_ERROR_STOP=1 -c "create role anon nologin; create role authenticated nologin;"
+          psql "$PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f supabase/schema.sql
+          psql "$PG_TEST_DSN" -v ON_ERROR_STOP=1 -q -f supabase/schema.sql   # must be re-runnable
+      - name: Contract tests (local, SQLite server, Postgres, export/import)
+        run: npm test
+      - name: UI smoke test (jsdom)
+        run: npm run test:ui
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t wishlist .
+      - name: Run the image and check it serves the app
+        run: |
+          docker run -d --name wl -p 8080:8080 wishlist
+          for i in $(seq 1 20); do curl -fs http://localhost:8080/healthz && break; sleep 1; done
+          curl -fs http://localhost:8080/ | grep -q "<title>Wishlist</title>"
+          curl -fs http://localhost:8080/config.js | grep -q 'backend: "server"'
+          curl -fs -X POST -H 'Content-Type: application/json' -d '{"p_title":"CI"}' http://localhost:8080/api/rpc/create_list | grep -q admin_key
+          docker logs wl
 
   deploy:
-    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [test, docker]
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
