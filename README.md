@@ -112,7 +112,7 @@ PORT=8080 DATA_DIR=/var/lib/wishlist npm start
 docker compose up -d --build     # http://localhost:8080, data in the wishlist-data volume
 ```
 
-(I couldn’t run Docker in the environment where this was built, so the Dockerfile is the one part that hasn’t been run. It’s a stock `node:22-alpine` image.)
+CI builds this image on every push and checks that it serves the app and the API.
 
 Put it behind HTTPS (Caddy, nginx, or a Cloudflare Tunnel), and set `TRUST_PROXY=1`. HTTPS matters because the manage links act as passwords.
 
@@ -198,7 +198,9 @@ PG_TEST_DSN="host=… user=postgres" npm test # also runs schema.sql in a real P
 npm install && npm run test:ui             # UI smoke test in jsdom against a live server
 ```
 
-One behavioural contract (create, edit, reorder, claim race, undo, questions, replies, moderation, delete) runs against every backend. It covered Node 22 + SQLite and Postgres 16. For Postgres it calls the functions as the `anon` role with named args, which mirrors PostgREST’s RPC call. A real Supabase project wasn’t part of the test run.
+One behavioural contract (create, edit, reorder, claim race, undo, questions, replies, moderation, delete) runs against every backend. For Postgres it calls the functions as the `anon` role with named args, which mirrors PostgREST’s RPC call. A real Supabase project isn’t part of the tests.
+
+GitHub Actions (`.github/workflows/pages.yml`) runs all of it on every push and pull request, with a Postgres 16 service container, then builds the Docker image and checks it. A push to `main` deploys to Pages only when everything passes.
 
 ## Extending
 
