@@ -136,3 +136,10 @@ button:disabled { opacity: 0.55; cursor: default; }
 .gap { height: 16px; }
 .gap-below { margin-bottom: 16px; }
 .gap-small { margin-top: 10px; }
+
+/* Creator link card: highlighted right after a list is created. */
+.creator-link.fresh { border: 2px solid var(--accent); }
+.creator-link .actions { flex-wrap: wrap; }
+.hint.block { display: block; margin-top: 4px; font-size: 0.85rem; }
+.retention { margin-top: 4px; }
+.center { text-align: center; }

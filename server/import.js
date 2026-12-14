@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './procedures.js';
+import { deleteOn } from '../web/js/retention.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const file = process.argv[2];
@@ -21,11 +22,12 @@ const ts = (v) => (v == null ? null : new Date(v).toISOString());
 
 db.exec('begin');
 try {
-  const L = db.prepare(`insert or replace into lists (id, share_id, admin_key_hash, title, occasion, event_date, owner_name, description, created_at, updated_at)
-                        values (?,?,?,?,?,?,?,?,?,?)`);
+  const L = db.prepare(`insert or replace into lists (id, share_id, admin_key_hash, title, occasion, event_date, owner_name, description, created_at, updated_at, delete_on)
+                        values (?,?,?,?,?,?,?,?,?,?,?)`);
   for (const l of data.lists) {
     L.run(l.id, l.share_id, l.admin_key_hash, l.title, l.occasion, l.event_date ?? null, l.owner_name ?? null,
-      l.description ?? null, ts(l.created_at), ts(l.updated_at));
+      l.description ?? null, ts(l.created_at), ts(l.updated_at),
+      l.delete_on ?? deleteOn({ createdAt: l.created_at, eventDate: l.event_date ?? null }));
   }
   const I = db.prepare(`insert or replace into items (id, list_id, position, name, url, image, notes, claimed_at, claim_token_hash, created_at, updated_at)
                         values (?,?,?,?,?,?,?,?,?,?,?)`);

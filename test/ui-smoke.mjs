@@ -21,7 +21,7 @@ process.on('unhandledRejection', (e) => errors.push(e));
 let confirmAnswer = true;
 w.confirm = () => confirmAnswer;
 w.scrollTo = () => {};
-for (const k of ['window', 'document', 'location', 'localStorage', 'Node', 'HTMLElement', 'Event', 'FileReader', 'Image', 'confirm', 'history']) {
+for (const k of ['window', 'document', 'location', 'localStorage', 'sessionStorage', 'Node', 'HTMLElement', 'Event', 'FileReader', 'Image', 'confirm', 'history']) {
   Object.defineProperty(globalThis, k, { value: k === 'window' ? w : w[k], configurable: true, writable: true });
 }
 Object.defineProperty(globalThis, 'navigator', { value: w.navigator, configurable: true });
@@ -44,15 +44,37 @@ const button = (label) => $$('button, a.btn').find((b) => b.textContent.trim() =
 await import(path.join(repo, 'web/js/app.js'));
 await until(() => text().includes('Start a new list'), 'home renders');
 
-// Create a list.
+// Create a list. The form explains automatic deletion and updates it with the date.
 const form = $('form');
+assert.match($('.retention').textContent, /deleted automatically on .* 3 months after it’s created/);
 fill(form.querySelector('[name=title]'), 'Joe’s Birthday');
 form.querySelector('[name=occasion]').value = 'birthday';
 fill(form.querySelector('[name=owner_name]'), 'Joe');
 fill(form.querySelector('[name=event_date]'), '2027-03-01');
+assert.match($('.retention').textContent, /deleted automatically on .*April 1, 2027, a month after its date/);
+fill(form.querySelector('[name=creator_email]'), 'not-an-email');
+submit(form);
+await sleep(50);
+assert.equal(w.location.hash, '', 'bad email blocks creation');
+assert.match($('#toasts').textContent, /email address looks wrong/);
+fill(form.querySelector('[name=creator_email]'), 'joe@example.com');
 submit(form);
 await until(() => w.location.hash.startsWith('#/manage/'), 'navigates to manage');
 await until(() => text().includes('Share with friends'), 'manage renders');
+// The creator link comes first, with an email button prefilled for the address given.
+assert.ok($('.creator-link.fresh'), 'fresh creator link card');
+assert.equal($('#app').firstElementChild, $('.creator-link'));
+const mail = button('Email it to joe@example.com');
+assert.ok(mail, 'email button');
+const href = mail.getAttribute('href');
+assert.ok(href.startsWith('mailto:joe%40example.com?subject='));
+assert.ok(decodeURIComponent(href).includes(w.location.href), 'mail body has the creator link');
+assert.ok(decodeURIComponent(href).includes('deleted automatically on'), 'mail body has the deletion date');
+assert.equal($('input[aria-label="Creator link"]').value, w.location.href);
+assert.ok(text().includes('deleted automatically on') && text().includes('a month after its date'));
+button('I’ve saved it').click();
+await until(() => !$('.creator-link.fresh') && $('.creator-link'), 'creator link card stays, not highlighted');
+assert.ok(button('Email it to myself'));
 assert.equal($('#app').dataset.occasion, 'birthday');
 const manageHash = w.location.hash;
 
@@ -94,6 +116,7 @@ mine.forEach((k) => w.localStorage.removeItem(k));
 await go('#/');
 await go(shareHash);
 await until(() => text().includes('I’ll get this'), 'friend view renders');
+assert.ok(text().includes('This list will be removed on'), 'friends see the deletion date');
 assert.ok(text().includes('Joe’s Birthday') && text().includes('Joe\'s wishlist'));
 assert.ok(text().includes('0 claimed'));
 const hpCard = () => $$('.item').find((c) => c.querySelector('h3').textContent === 'Headphones');

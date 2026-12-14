@@ -3,8 +3,8 @@ export class ApiError extends Error {
 }
 
 const MESSAGES = {
-  forbidden: "This manage link isn't valid. Check you copied the whole link.",
-  not_found: "This list or item doesn't exist any more.",
+  forbidden: "This creator link isn't valid. Check you copied the whole link.",
+  not_found: "This list or item doesn't exist any more. Lists are deleted automatically a while after their date.",
   already_claimed: 'Someone else just claimed this one.',
   not_your_claim: 'This item was claimed from a different browser, so it can only be undone there.',
   title_required: 'Give the list a name.',
@@ -19,6 +19,7 @@ const MESSAGES = {
   payload_too_large: 'That image is too large.',
   network: "Couldn't reach the server. Check your connection.",
   config_missing: 'The app is not configured yet. See README: config.js.',
+  bad_email: 'That email address looks wrong.',
   storage_full: "This browser's storage is full. Remove some images or use a smaller one.",
 };
 

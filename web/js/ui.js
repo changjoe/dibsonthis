@@ -1,6 +1,7 @@
 // Tiny DOM helpers. All user-supplied text goes through textContent and every
 // URL through safeHref/safeImg, so stored content can't inject markup.
 import { messageFor } from './errors.js';
+import { deleteOn, MONTHS_AFTER_DATE, MONTHS_WITHOUT_DATE } from './retention.js';
 
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -98,6 +99,14 @@ export function listHeader(list) {
       h('span', { class: 'chip' }, occasionLabel(list.occasion)),
       list.event_date && h('span', { class: 'muted' }, `${formatDate(list.event_date)} · ${countdown(list.event_date)}`)),
     list.description && h('p', { class: 'description' }, list.description));
+}
+
+// Plain-words explanation of automatic deletion, for the create/edit form.
+export function retentionText({ createdAt, eventDate }) {
+  const on = formatDate(deleteOn({ createdAt, eventDate }));
+  return eventDate
+    ? `This list will be deleted automatically on ${on}, ${MONTHS_AFTER_DATE === 1 ? 'a month' : `${MONTHS_AFTER_DATE} months`} after its date.`
+    : `This list will be deleted automatically on ${on}, ${MONTHS_WITHOUT_DATE} months after it’s created. Add a date and it’s deleted a month after that date instead.`;
 }
 
 // Re-render on an interval and when the tab regains focus, but never while the

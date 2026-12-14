@@ -16,6 +16,8 @@ import { createApi } from '../web/js/api.js';
 import { createLocalBackend } from '../web/js/backends/local.js';
 import { createServerBackend } from '../web/js/backends/rpc.js';
 import { createServer } from '../server/server.js';
+import { openDb } from '../server/procedures.js';
+import { deleteOn, addDays, utcToday } from '../web/js/retention.js';
 
 class MemStorage {
   #m = new Map();
@@ -50,7 +52,7 @@ function pgBackend(dsn) {
 
 const PNG_1PX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
-async function contract(t, api) {
+async function contract(t, api, { expire } = {}) {
   const rejects = async (p, code) => assert.rejects(p, (e) => { assert.equal(e.code || e.message, code); return true; });
 
   const created = await api.createList({ title: '  Joe’s 40th ', occasion: 'birthday', event_date: '2027-03-01', owner_name: 'Joe' });
@@ -67,6 +69,9 @@ async function contract(t, api) {
   assert.equal(doc.list.event_date, '2027-03-01');
   assert.equal(doc.list.id, created.list_id);
   assert.deepEqual(doc.items, []);
+  // Automatic deletion: a month after the list's date.
+  assert.equal(doc.list.delete_on, '2027-04-01');
+  assert.ok(doc.list.created_at);
 
   const a = await api.saveItem(ctx, { name: 'Headphones', url: 'https://example.com/hp', image: PNG_1PX, notes: 'Black' });
   const b = await api.saveItem(ctx, { name: 'Socks', notes: 'Size L' });
@@ -89,6 +94,8 @@ async function contract(t, api) {
   assert.equal(pub.list.id, undefined);
   assert.equal(pub.items.length, 3);
   await rejects(api.getSharedList('0000000000000000'), 'not_found');
+  assert.equal(pub.list.delete_on, '2027-04-01', 'friends see when the list goes away');
+  assert.equal(pub.list.created_at, undefined);
 
   // Claiming is exclusive and only the claimer can undo it.
   const tok1 = 'a'.repeat(32), tok2 = 'b'.repeat(32);
@@ -126,14 +133,38 @@ async function contract(t, api) {
   doc = await api.updateList(ctx, { title: 'Xmas 2027', occasion: 'christmas', event_date: null });
   assert.equal(doc.list.title, 'Xmas 2027');
   assert.equal(doc.list.event_date, null);
+  // No date: 3 months after creation (from the original creation time).
+  assert.equal(doc.list.delete_on, deleteOn({ createdAt: doc.list.created_at, eventDate: null }));
+  // A past date can't make the list disappear at once: never sooner than tomorrow.
+  doc = await api.updateList(ctx, { title: 'Xmas 2027', occasion: 'christmas', event_date: '2020-01-01' });
+  assert.equal(doc.list.delete_on, addDays(utcToday(), 1));
+  doc = await api.updateList(ctx, { title: 'Xmas 2027', occasion: 'christmas', event_date: null });
   await api.deleteItem(ctx, c.id);
   assert.equal((await api.getAdminList(ctx)).items.length, 2);
   await api.deleteList(ctx);
   await rejects(api.getSharedList(created.share_id), 'not_found');
+
+  // An expired list stops opening for friends and the creator.
+  if (expire) {
+    const old = await api.createList({ title: 'Old list' });
+    const oldCtx = { listId: old.list_id, adminKey: old.admin_key };
+    await api.getSharedList(old.share_id);
+    await expire(old.list_id);
+    await rejects(api.getSharedList(old.share_id), 'not_found');
+    await assert.rejects(api.getAdminList(oldCtx), (e) => ['not_found', 'forbidden'].includes(e.code || e.message));
+    await assert.rejects(api.claimItem(old.share_id, '00000000-0000-0000-0000-000000000000', 'x'.repeat(20)));
+  }
 }
 
 test('local backend', async (t) => {
-  await contract(t, createApi(createLocalBackend({ storage: new MemStorage() })));
+  const storage = new MemStorage();
+  await contract(t, createApi(createLocalBackend({ storage })), {
+    expire: async (id) => {
+      const db = JSON.parse(storage.getItem('wishlist:localdb:v1'));
+      db.lists[id].delete_on = utcToday();
+      storage.setItem('wishlist:localdb:v1', JSON.stringify(db));
+    },
+  });
 });
 
 test('self-hosted server backend (HTTP)', async (t) => {
@@ -143,7 +174,14 @@ test('self-hosted server backend (HTTP)', async (t) => {
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(() => new Promise((r) => server.close(r)));
   const api = createApi(createServerBackend({ serverUrl: base }));
-  await contract(t, api);
+  const side = openDb(path.join(dataDir, 'wishlist.db'));
+  t.after(() => side.close());
+  await contract(t, api, {
+    expire: async (id) => { side.prepare('update lists set delete_on = ? where id = ?').run(utcToday(), id); },
+  });
+  // The purge removes expired lists (and their uploads) for good.
+  assert.ok(server.purgeExpired() >= 1);
+  assert.equal(side.prepare('select count(*) n from lists where delete_on <= ?').get(utcToday()).n, 0);
 
   // Server-only bits: upload endpoint, config.js, static files, path traversal, rate limiting.
   const l = await api.createList({ title: 'Uploads' });
@@ -187,7 +225,14 @@ test('postgres / supabase schema', { skip: !process.env.PG_TEST_DSN && 'set PG_T
     { stdio: 'pipe' }), /permission denied/);
   assert.throws(() => execFileSync('psql', [dsn, '-X', '-v', 'ON_ERROR_STOP=1', '-c', "set role anon; select public._wl_admin(gen_random_uuid(), 'x')"],
     { stdio: 'pipe' }), /permission denied/);
-  await contract(t, createApi(pgBackend(dsn)));
+  const su = (sql) => execFileSync('psql', [dsn, '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-c', sql], { encoding: 'utf8' }).trim();
+  await contract(t, createApi(pgBackend(dsn)), {
+    expire: async (id) => { su(`update public.lists set delete_on = public._wl_today() where id = '${id}'`); },
+  });
+  assert.throws(() => execFileSync('psql', [dsn, '-X', '-v', 'ON_ERROR_STOP=1', '-c', 'set role anon; select public._wl_purge_expired()'],
+    { stdio: 'pipe' }), /permission denied/);
+  assert.ok(Number(su('select public._wl_purge_expired()')) >= 1);
+  assert.equal(su('select count(*) from public.lists where delete_on <= public._wl_today()'), '0');
 });
 
 test('postgres export -> self-hosted import keeps links and claims working',
@@ -213,6 +258,7 @@ test('postgres export -> self-hosted import keeps links and claims working',
     const doc = await api.getAdminList(ctx); // same manage link
     assert.equal(doc.list.title, 'Move me');
     assert.equal(doc.list.event_date, '2027-12-25');
+    assert.equal(doc.list.delete_on, '2028-01-25');
     assert.equal(doc.items[0].image, PNG_1PX);
     assert.equal(doc.items[0].claimed, true);
     assert.equal(doc.items[0].comments[0].body, 'Colour?');

@@ -5,6 +5,7 @@
 // SQL backends, so it doubles as a reference implementation in tests.
 import { ApiError } from '../errors.js';
 import { compressImage, blobToDataUrl } from '../image.js';
+import { deleteOn, isExpired } from '../retention.js';
 
 const KEY = 'wishlist:localdb:v1';
 
@@ -22,7 +23,16 @@ const req = (v, field) => { const s = nz(v); if (!s) throw new ApiError(`${field
 
 export function createLocalBackend({ storage = globalThis.localStorage } = {}) {
   const load = () => {
-    try { return JSON.parse(storage.getItem(KEY)) || { lists: {} }; } catch { return { lists: {} }; }
+    let db;
+    try { db = JSON.parse(storage.getItem(KEY)) || { lists: {} }; } catch { db = { lists: {} }; }
+    // Automatic deletion: drop lists past their delete_on day.
+    let purged = false;
+    for (const [id, l] of Object.entries(db.lists)) {
+      if (!l.delete_on) { l.delete_on = deleteOn({ createdAt: l.created_at, eventDate: l.event_date }); purged = true; }
+      if (isExpired(l.delete_on)) { delete db.lists[id]; purged = true; }
+    }
+    if (purged) { try { storage.setItem(KEY, JSON.stringify(db)); } catch { /* keep going read-only */ } }
+    return db;
   };
   const save = (db) => {
     try { storage.setItem(KEY, JSON.stringify(db)); } catch { throw new ApiError('storage_full'); }
@@ -51,8 +61,9 @@ export function createLocalBackend({ storage = globalThis.localStorage } = {}) {
     const list = {
       share_id: l.share_id, title: l.title, occasion: l.occasion, event_date: l.event_date,
       owner_name: l.owner_name, description: l.description, updated_at: l.updated_at,
+      delete_on: l.delete_on,
     };
-    if (isAdmin) list.id = l.id;
+    if (isAdmin) { list.id = l.id; list.created_at = l.created_at; }
     return { list, items: [...l.items].sort((a, b) => a.position - b.position).map(pubItem) };
   };
   const fields = (a) => ({
@@ -65,14 +76,17 @@ export function createLocalBackend({ storage = globalThis.localStorage } = {}) {
     create_list(a) {
       const db = load();
       const id = crypto.randomUUID(), key = token(48), share = token(16), t = now();
-      db.lists[id] = { id, share_id: share, admin_key: key, ...fields(a), items: [], created_at: t, updated_at: t };
+      const f = fields(a);
+      db.lists[id] = { id, share_id: share, admin_key: key, ...f, items: [], created_at: t, updated_at: t,
+        delete_on: deleteOn({ createdAt: t, eventDate: f.event_date }) };
       save(db);
       return { list_id: id, share_id: share, admin_key: key };
     },
     get_admin_list(a) { return doc(admin(load(), a.list_id, a.admin_key), true); },
     update_list(a) {
       const db = load(); const l = admin(db, a.list_id, a.admin_key);
-      Object.assign(l, fields(a), { updated_at: now() }); save(db);
+      const f = fields(a);
+      Object.assign(l, f, { updated_at: now(), delete_on: deleteOn({ createdAt: l.created_at, eventDate: f.event_date }) }); save(db);
       return doc(l, true);
     },
     delete_list(a) {

@@ -54,6 +54,11 @@ create table if not exists public.comments (
 );
 create index if not exists comments_item_idx on public.comments(item_id, created_at);
 
+-- Automatic deletion (added after the first release, so it is an ALTER):
+-- a list is deleted a month after its date, or 3 months after creation if it
+-- has no date. Same rule as web/js/retention.js.
+alter table public.lists add column if not exists delete_on date;
+
 alter table public.lists    enable row level security;
 alter table public.items    enable row level security;
 alter table public.comments enable row level security;
@@ -69,6 +74,23 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- helpers
+
+create or replace function public._wl_today() returns date
+language sql stable set search_path = public, pg_temp as $$
+  select (now() at time zone 'UTC')::date
+$$;
+
+create or replace function public._wl_delete_on(p_created timestamptz, p_event date) returns date
+language sql stable set search_path = public, pg_temp as $$
+  select greatest(
+    case when p_event is not null then (p_event + interval '1 month')::date
+         else ((p_created at time zone 'UTC')::date + interval '3 months')::date end,
+    public._wl_today() + 1)
+$$;
+
+update public.lists set delete_on = public._wl_delete_on(created_at, event_date) where delete_on is null;
+alter table public.lists alter column delete_on set not null;
+create index if not exists lists_delete_on_idx on public.lists(delete_on);
 
 create or replace function public._wl_hash(p text) returns text
 language sql immutable set search_path = public, pg_temp as $$
@@ -97,6 +119,10 @@ begin
   if not found then
     raise exception 'forbidden' using errcode = 'P0001';
   end if;
+  -- Past its delete_on day the list is gone, even before the purge runs.
+  if r.delete_on <= public._wl_today() then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
   return r;
 end $$;
 
@@ -105,7 +131,7 @@ returns public.lists
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare r public.lists;
 begin
-  select * into r from public.lists where share_id = p_share_id;
+  select * into r from public.lists where share_id = p_share_id and delete_on > public._wl_today();
   if not found then
     raise exception 'not_found' using errcode = 'P0001';
   end if;
@@ -120,8 +146,10 @@ language sql stable security definer set search_path = public, pg_temp as $$
     'list', jsonb_build_object(
         'share_id', p_list.share_id, 'title', p_list.title, 'occasion', p_list.occasion,
         'event_date', p_list.event_date, 'owner_name', p_list.owner_name,
-        'description', p_list.description, 'updated_at', p_list.updated_at)
-      || case when p_admin then jsonb_build_object('id', p_list.id) else '{}'::jsonb end,
+        'description', p_list.description, 'updated_at', p_list.updated_at,
+        'delete_on', p_list.delete_on)
+      || case when p_admin then jsonb_build_object('id', p_list.id, 'created_at', p_list.created_at)
+              else '{}'::jsonb end,
     'items', coalesce((
       select jsonb_agg(jsonb_build_object(
           'id', i.id, 'position', i.position, 'name', i.name, 'url', i.url,
@@ -157,9 +185,10 @@ declare
   v_id uuid;
 begin
   if public._wl_nz(p_title) is null then raise exception 'title_required' using errcode = 'P0001'; end if;
-  insert into public.lists(share_id, admin_key_hash, title, occasion, event_date, owner_name, description)
+  insert into public.lists(share_id, admin_key_hash, title, occasion, event_date, owner_name, description, delete_on)
   values (v_share, public._wl_hash(v_key), btrim(p_title), coalesce(public._wl_nz(p_occasion), 'other'),
-          p_event_date, public._wl_nz(p_owner_name), public._wl_nz(p_description))
+          p_event_date, public._wl_nz(p_owner_name), public._wl_nz(p_description),
+          public._wl_delete_on(now(), p_event_date))
   returning id into v_id;
   return jsonb_build_object('list_id', v_id, 'share_id', v_share, 'admin_key', v_key);
 end $$;
@@ -182,7 +211,8 @@ begin
   update public.lists set title = btrim(p_title),
          occasion = coalesce(public._wl_nz(p_occasion), 'other'),
          event_date = p_event_date, owner_name = public._wl_nz(p_owner_name),
-         description = public._wl_nz(p_description), updated_at = now()
+         description = public._wl_nz(p_description), updated_at = now(),
+         delete_on = public._wl_delete_on(r.created_at, p_event_date)
    where id = r.id returning * into r;
   return public._wl_doc(r, true);
 end $$;
@@ -331,6 +361,31 @@ begin
   return jsonb_build_object('id', c.id, 'body', c.body, 'is_owner', c.is_owner, 'created_at', c.created_at);
 end $$;
 
+-- ------------------------------------------------------- automatic deletion
+
+-- Deletes lists past their delete_on day (items and comments cascade).
+-- Not callable through the API; run by pg_cron below, or by hand.
+create or replace function public._wl_purge_expired() returns integer
+language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare n integer;
+begin
+  delete from public.lists where delete_on <= public._wl_today();
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- Schedule the purge daily where pg_cron is available (it is on Supabase).
+-- Elsewhere, expired lists still stop opening; run
+--   select public._wl_purge_expired();
+-- from your own scheduler to remove them.
+do $$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+    execute 'create extension if not exists pg_cron';
+    execute $cron$select cron.schedule('wishlist-purge-expired', '17 9 * * *', 'select public._wl_purge_expired()')$cron$;
+  end if;
+end $$;
+
 -- ---------------------------------------------------------------- grants
 -- Postgres grants EXECUTE to PUBLIC by default; lock helpers down and expose
 -- only the API functions to the Supabase API roles.
@@ -341,7 +396,8 @@ begin
   foreach f in array array[
     'public._wl_hash(text)', 'public._wl_token(int)', 'public._wl_nz(text)',
     'public._wl_admin(uuid,text)', 'public._wl_shared(text)',
-    'public._wl_doc(public.lists,boolean)', 'public._wl_item_json(public.items)']
+    'public._wl_doc(public.lists,boolean)', 'public._wl_item_json(public.items)',
+    'public._wl_today()', 'public._wl_delete_on(timestamptz,date)', 'public._wl_purge_expired()']
   loop
     execute format('revoke all on function %s from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then

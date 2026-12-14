@@ -150,8 +150,18 @@ export function createServer({
     }
   };
 
+  // Automatic deletion: purge expired lists at start-up and then hourly.
+  const purge = () => {
+    try { const n = procs._purgeExpired(); if (n) console.log(`Deleted ${n} expired list(s)`); }
+    catch (e) { console.error('purge failed', e); }
+  };
+  purge();
+  const purgeTimer = setInterval(purge, 3600_000);
+  purgeTimer.unref();
+
   const server = http.createServer((req, res) => { handler(req, res); });
-  server.on('close', () => db.close());
+  server.purgeExpired = () => procs._purgeExpired();
+  server.on('close', () => { clearInterval(purgeTimer); db.close(); });
   return server;
 }
 

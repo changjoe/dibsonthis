@@ -1,7 +1,7 @@
 // Friends & family view: see the list, claim ("I'll get this") or un-claim
 // items, and ask anonymous questions. No accounts; this browser keeps a
 // random token per claim so only the person who claimed can undo it.
-import { h, toast, toastError, busy, safeHref, safeImg, listHeader, timeAgo, poll } from '../ui.js';
+import { h, toast, toastError, busy, safeHref, safeImg, listHeader, timeAgo, poll, formatDate } from '../ui.js';
 import { messageFor } from '../errors.js';
 
 export async function renderShare(root, { api, store, shareId }) {
@@ -112,7 +112,8 @@ export async function renderShare(root, { api, store, shareId }) {
         !ownerPreview && h('label', { class: 'switch' }, hide, 'Hide claimed items')),
       visible.length
         ? h('div', { class: 'items' }, visible.map(itemCard))
-        : h('div', { class: 'empty card' }, total ? 'Everything has been claimed!' : 'Nothing on this list yet. Check back soon.'));
+        : h('div', { class: 'empty card' }, total ? 'Everything has been claimed!' : 'Nothing on this list yet. Check back soon.'),
+      doc.list.delete_on && h('p', { class: 'muted small center gap' }, `This list will be removed on ${formatDate(doc.list.delete_on)}.`));
   }
 
   render();

@@ -151,10 +151,25 @@ I compared Supabase and Firebase. Supabase won for three reasons:
 
 Each list has two capabilities:
 
-- **`admin_key`**: 192 bits of randomness, returned once at creation. Only `sha256(admin_key)` is stored. The manage link is `#/manage/<list_id>/<admin_key>`. Because it sits in the URL fragment, it’s never sent to any server or written to access logs. Every creator procedure takes `(list_id, admin_key)` and compares the hash.
+- **`admin_key`**: 192 bits of randomness, returned once at creation. Only `sha256(admin_key)` is stored. The creator link (called the manage link in the code) is `#/manage/<list_id>/<admin_key>`. Because it sits in the URL fragment, it’s never sent to any server or written to access logs. Every creator procedure takes `(list_id, admin_key)` and compares the hash.
 - **`share_id`**: 64 random bits. Anyone with it can read the list, claim, and comment. They can never edit.
 
-The creator’s device keeps its lists in `localStorage` (the home page lists them). To manage a list from another device, open the manage link there. Losing the manage link means losing edit access, because there’s no recovery without accounts. The UI tells the creator to bookmark it.
+The creator’s device keeps its lists in `localStorage` (the home page lists them). To manage a list from another device, open the creator link there. Losing it means losing edit access, because there’s no recovery without accounts. So right after a list is created, the creator page opens with a highlighted “Save your creator link” card: copy, share, or **Email it to myself**. The create form has an optional email field for that button. The email goes into a `mailto:` link that opens the creator’s own mail app with the links filled in. It’s kept only in `sessionStorage` for that tab and never sent to the backend, so no email service or account is needed. (Sending the email automatically would need a mail provider, such as an Edge Function plus Resend, which this design avoids.)
+
+### Automatic deletion
+
+Every list has a `delete_on` day (UTC), shown on the create form, the creator page and the friends’ page:
+
+- **List has a date:** one month after the date.
+- **No date:** three months after the list was created.
+- Never sooner than tomorrow, so entering a past date can’t delete a list immediately. Editing the date recomputes it.
+
+The rule lives in `web/js/retention.js` (browser, in-browser backend, self-hosted server) and `_wl_delete_on` in `supabase/schema.sql`; the contract tests check both agree. From its `delete_on` day a list stops opening for everyone. It is then purged with its items, comments and images:
+
+- **Supabase:** `schema.sql` enables `pg_cron` and schedules `wishlist-purge-expired` daily at 09:17 UTC. Check it with `select * from cron.job;`.
+- **Plain Postgres without pg_cron:** run `select public._wl_purge_expired();` from your own scheduler. Expired lists are already hidden until then.
+- **Self-hosted server:** purges at start-up and hourly, deleting uploaded image files too.
+- **Demo (local) mode:** purged when the page loads.
 
 ### Claims
 
