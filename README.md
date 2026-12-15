@@ -2,6 +2,8 @@
 
 Occasion wishlists (birthday, Christmas, wedding…) with a separate page for friends and family.
 
+Live at **https://swiz.io/wishlist/**.
+
 - **Creator** makes a list, adds items (name, purchase link, drag-and-drop picture, notes such as size or colour), reorders them, and shares one link.
 - **Friends and family** open that link, tap **“I’ll get this”** to claim an item (others see it’s taken, not by whom), undo their own claim, and ask **anonymous questions** on an item. The creator can reply.
 - **No spoilers.** The creator doesn’t see what’s been claimed unless they switch on “Show which items have been claimed”. Previewing their own share page from the same device also hides claims.
@@ -85,6 +87,18 @@ It’s fine to commit this key. It’s designed to be public, and on its own it 
 4. The included workflow (`.github/workflows/pages.yml`) runs the tests, then publishes `web/`. After it finishes, the site is at `https://<you>.github.io/<repo>/`.
 
 All routing is in the URL fragment (`#/…`), so no 404 fallback is needed, and the app works from a sub-path.
+
+### Serving it under your own domain (for example `swiz.io/wishlist/`)
+
+GitHub Pages serves project repos under the custom domain of your user site, so the repo name becomes the path.
+
+1. Verify the domain under your profile's **Settings → Pages**, using the TXT record GitHub shows.
+2. Create a public `<you>.github.io` repo with a home page, and set its **Custom domain** to the bare domain. Leave this repo's custom domain empty.
+3. At your DNS provider, point the apex at GitHub Pages: A records `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` and AAAA records `2606:50c0:8000::153` to `2606:50c0:8003::153`. Add a `www` CNAME to `<you>.github.io`.
+4. Once the DNS check passes, tick **Enforce HTTPS**.
+5. Name this repo after the path you want (`wishlist` → `/wishlist/`).
+
+No app or Supabase change is needed: paths are relative, share links are built from the current address, and the Supabase API accepts any origin.
 
 ---
 
