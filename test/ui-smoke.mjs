@@ -31,6 +31,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const $ = (s) => w.document.querySelector(s);
 const $$ = (s) => [...w.document.querySelectorAll(s)];
 const text = () => $('#app').textContent;
+// No stray false/null/undefined rendered as text (from `cond && h(...)`).
+const assertNoStrayText = (where) => {
+  for (const n of $('#app').childNodes) {
+    if (n.nodeType === 3 && /^(false|null|undefined)$/.test(n.textContent.trim())) {
+      throw new Error(`stray "${n.textContent.trim()}" text on ${where}`);
+    }
+  }
+};
 async function until(fn, msg, ms = 3000) {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) { if (fn()) return; await sleep(20); }
@@ -43,6 +51,7 @@ const button = (label) => $$('button, a.btn').find((b) => b.textContent.trim() =
 
 await import(path.join(repo, 'web/js/app.js'));
 await until(() => text().includes('Start a new list'), 'home renders');
+assertNoStrayText('home');
 
 // Create a list. The form explains automatic deletion and updates it with the date.
 const form = $('form');
@@ -61,6 +70,7 @@ fill(form.querySelector('[name=creator_email]'), 'joe@example.com');
 submit(form);
 await until(() => w.location.hash.startsWith('#/manage/'), 'navigates to manage');
 await until(() => text().includes('Share with friends'), 'manage renders');
+assertNoStrayText('manage (fresh)');
 // The creator link comes first, with an email button prefilled for the address given.
 assert.ok($('.creator-link.fresh'), 'fresh creator link card');
 assert.equal($('#app').firstElementChild, $('.creator-link'));
@@ -74,6 +84,7 @@ assert.equal($('input[aria-label="Creator link"]').value, w.location.href);
 assert.ok(text().includes('deleted automatically on') && text().includes('a month after its date'));
 button('I’ve saved it').click();
 await until(() => !$('.creator-link.fresh') && $('.creator-link'), 'creator link card stays, not highlighted');
+assertNoStrayText('manage');
 assert.ok(button('Email it to myself'));
 assert.equal($('#app').dataset.occasion, 'birthday');
 const manageHash = w.location.hash;
@@ -108,6 +119,7 @@ const shareHash = shareLink.slice(shareLink.indexOf('#'));
 // Owner previewing their own share page doesn't see claims.
 await go(shareHash);
 await until(() => text().includes('as friends see it'), 'owner preview notice');
+assertNoStrayText('owner preview');
 
 // Become a friend: a different browser has no "mine" entries.
 const mine = Object.keys(w.localStorage).filter((k) => k.startsWith('wishlist:mine'));
@@ -116,6 +128,7 @@ mine.forEach((k) => w.localStorage.removeItem(k));
 await go('#/');
 await go(shareHash);
 await until(() => text().includes('I’ll get this'), 'friend view renders');
+assertNoStrayText('friend view');
 assert.ok(text().includes('This list will be removed on'), 'friends see the deletion date');
 assert.ok(text().includes('Joe’s Birthday') && text().includes('Joe\'s wishlist'));
 assert.ok(text().includes('0 claimed'));
@@ -167,6 +180,7 @@ await until(() => $('h1')?.textContent === 'Joe turns 40', 'title updated');
 // Home lists it; delete the list.
 await go('#/');
 await until(() => text().includes('Your lists on this device') && text().includes('Joe turns 40'), 'home lists my list');
+assertNoStrayText('home with lists');
 await go(manageHash);
 await until(() => button('Delete list'), 'manage again');
 button('Delete list').click();

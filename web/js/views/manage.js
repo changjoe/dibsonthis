@@ -1,7 +1,7 @@
 // Creator view: edit list details, add/edit/delete/reorder items, share the
 // friends link, answer anonymous questions. Claimed status is hidden unless
 // the creator opts in ("spoilers"), so the surprise survives.
-import { h, toast, toastError, busy, copyText, safeHref, safeImg, listHeader, OCCASIONS, timeAgo, poll, formatDate, retentionText } from '../ui.js';
+import { h, toast, toastError, busy, copyText, safeHref, safeImg, listHeader, OCCASIONS, timeAgo, poll, formatDate, retentionText, mount } from '../ui.js';
 import { itemForm } from './itemForm.js';
 import { messageFor } from '../errors.js';
 
@@ -266,7 +266,7 @@ export async function renderManage(root, { api, store, listId, adminKey }) {
           onSave: async (saved) => { doc.items.push(saved); render(); toast(`Added “${saved.name}”`); root.querySelector('.item-form input')?.focus(); } })
       : h('button', { type: 'button', class: 'primary', onclick: () => { addOpen = true; render(); root.querySelector('.item-form input')?.focus(); } }, '+ Add an item');
 
-    root.replaceChildren(
+    mount(root,
       fresh && creatorBox(),
       header,
       h('div', { class: 'gap' }),

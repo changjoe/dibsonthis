@@ -20,6 +20,12 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+// Replace an element's content, skipping false/null/undefined children
+// (so `cond && h(...)` can be passed directly, as with h()).
+export function mount(root, ...children) {
+  root.replaceChildren(...children.flat(Infinity).filter((c) => c != null && c !== false));
+}
+
 export function safeHref(url) {
   try {
     const u = new URL(url);

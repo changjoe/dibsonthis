@@ -1,4 +1,4 @@
-import { h, toastError, occasionLabel } from '../ui.js';
+import { h, toastError, occasionLabel, mount } from '../ui.js';
 import { listDetailsForm, markNewList } from './manage.js';
 import { isExpired } from '../retention.js';
 
@@ -8,7 +8,7 @@ export function renderHome(root, { api, store }) {
   // Lists past their deletion date are gone from the database too.
   for (const l of store.myLists()) if (l.delete_on && isExpired(l.delete_on)) store.forgetList(l.list_id);
   const mine = store.myLists();
-  root.replaceChildren(
+  mount(root,
     h('div', { class: 'hero' },
       h('h1', {}, 'Make a wishlist for any occasion'),
       h('p', { class: 'muted' }, 'Add what you’d love to get, then send one link to friends and family. They can mark what they’re buying and ask questions anonymously, and you won’t see what’s been claimed.'),
