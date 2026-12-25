@@ -1,4 +1,4 @@
-// Friends & family view: see the list, claim ("I'll get this") or un-claim
+// Friends & family view: see the list, claim ("Call dibs") or un-claim ("Release dibs")
 // items, and ask anonymous questions. No accounts; this browser keeps a
 // random token per claim so only the person who claimed can undo it.
 import { h, toast, toastError, busy, safeHref, safeImg, listHeader, timeAgo, poll, formatDate, mount } from '../ui.js';
@@ -13,10 +13,10 @@ export async function renderShare(root, { api, store, shareId }) {
   try {
     doc = await api.getSharedList(shareId);
   } catch (err) {
-    root.replaceChildren(h('div', { class: 'card error-box' }, h('h1', {}, "Can't open this wishlist"), h('p', {}, messageFor(err))));
+    root.replaceChildren(h('div', { class: 'card error-box' }, h('h1', {}, "Can't open this list"), h('p', {}, messageFor(err))));
     return () => {};
   }
-  document.title = `${doc.list.title} · Wishlist`;
+  document.title = `${doc.list.title} · Dibs on This`;
   const owner = doc.list.owner_name || 'The list owner';
   // The creator previewing their own list (from this device) doesn't see claims
   // unless they opted into spoilers on the manage page.
@@ -31,25 +31,25 @@ export async function renderShare(root, { api, store, shareId }) {
   };
 
   const claimArea = (item) => {
-    if (ownerPreview) return h('button', { type: 'button', class: 'primary', disabled: true }, 'I’ll get this');
+    if (ownerPreview) return h('button', { type: 'button', class: 'primary', disabled: true }, 'Call dibs');
     const mine = store.claimToken(item.id);
     if (item.claimed && mine) {
       return h('div', { class: 'actions' },
-        h('span', { class: 'status ok' }, '✓ You’re getting this'),
+        h('span', { class: 'status ok' }, '✓ You called dibs'),
         h('button', { type: 'button', class: 'link', onclick: (e) => busy(e.currentTarget, async () => {
-          try { await api.unclaimItem(shareId, item.id, mine); store.dropClaim(item.id); item.claimed = false; render(); toast('Unmarked'); }
+          try { await api.unclaimItem(shareId, item.id, mine); store.dropClaim(item.id); item.claimed = false; render(); toast('Dibs released'); }
           catch (err) { toastError(err); await refresh(); }
-        }) }, 'Undo'));
+        }) }, 'Release dibs'));
     }
-    if (item.claimed) return h('span', { class: 'status' }, 'Someone is already getting this');
+    if (item.claimed) return h('span', { class: 'status' }, 'Dibs taken');
     return h('button', { type: 'button', class: 'primary', onclick: (e) => busy(e.currentTarget, async () => {
-      if (!confirm(`Mark “${item.name}” as yours to buy? Others will see it’s taken, but not who took it.`)) return;
+      if (!confirm(`Call dibs on “${item.name}”? Others will see that dibs are taken, but not by whom.`)) return;
       const tok = store.newClaimToken();
       try {
         await api.claimItem(shareId, item.id, tok);
-        store.saveClaim(item.id, tok); item.claimed = true; render(); toast('Marked as yours. Thank you!');
+        store.saveClaim(item.id, tok); item.claimed = true; render(); toast('You called dibs. Thank you!');
       } catch (err) { toastError(err); await refresh(); }
-    }) }, 'I’ll get this');
+    }) }, 'Call dibs');
   };
 
   const questions = (item) => {
@@ -101,18 +101,18 @@ export async function renderShare(root, { api, store, shareId }) {
     const visible = doc.items.filter((i) => ownerPreview || !hideClaimed || !i.claimed || store.claimToken(i.id));
     mount(root,
       ownerPreview && h('div', { class: 'notice small' },
-        'This is your list as friends see it. What’s been claimed is hidden from you. ',
+        'This is your list as friends see it. Dibs are hidden from you. ',
         h('a', { href: `#/manage/${ownEntry.list_id}/${ownEntry.admin_key}` }, 'Back to editing')),
       listHeader(doc.list),
       !ownerPreview && h('div', { class: 'notice small' },
-        `Picking something? Tap “I’ll get this” so nobody else buys it too. ${owner} won’t see what’s been claimed.`),
+        `Picking something? Tap “Call dibs” so nobody else buys it too. ${owner} won’t see which items have dibs.`),
       h('div', { class: 'actions gap-below' },
-        h('span', { class: 'muted' }, ownerPreview ? `${total} item${total === 1 ? '' : 's'}` : `${total} item${total === 1 ? '' : 's'} · ${taken} claimed`),
+        h('span', { class: 'muted' }, ownerPreview ? `${total} item${total === 1 ? '' : 's'}` : `${total} item${total === 1 ? '' : 's'} · ${taken} with dibs taken`),
         h('span', { class: 'spacer' }),
-        !ownerPreview && h('label', { class: 'switch' }, hide, 'Hide claimed items')),
+        !ownerPreview && h('label', { class: 'switch' }, hide, 'Hide items with dibs taken')),
       visible.length
         ? h('div', { class: 'items' }, visible.map(itemCard))
-        : h('div', { class: 'empty card' }, total ? 'Everything has been claimed!' : 'Nothing on this list yet. Check back soon.'),
+        : h('div', { class: 'empty card' }, total ? 'Dibs taken on everything!' : 'Nothing on this list yet. Check back soon.'),
       doc.list.delete_on && h('p', { class: 'muted small center gap' }, `This list will be removed on ${formatDate(doc.list.delete_on)}.`));
   }
 

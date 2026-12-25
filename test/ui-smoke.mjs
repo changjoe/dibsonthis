@@ -53,6 +53,10 @@ await import(path.join(repo, 'web/js/app.js'));
 await until(() => text().includes('Start a new list'), 'home renders');
 assertNoStrayText('home');
 
+assert.equal(w.document.title, 'Dibs on This');
+assert.ok(text().includes('Make a list. Share a link. Call dibs.'), 'tagline');
+assert.ok(button('Make a list'), 'create button');
+
 // Create a list. The form explains automatic deletion and updates it with the date.
 const form = $('form');
 assert.match($('.retention').textContent, /deleted automatically on .* 3 months after it’s created/);
@@ -111,8 +115,9 @@ button('Cancel').click();
 // Reorder with the arrow buttons.
 $$('.item')[1].querySelector('[aria-label="Move up"]').click();
 await until(() => $$('.item h3')[0].textContent === 'Wool socks', 'reordered');
-assert.ok(!text().includes('Claimed'), 'no spoilers by default');
+assert.ok(!text().includes('Dibs taken'), 'no spoilers by default');
 
+assert.ok(button('Share my list'), 'share button');
 const shareLink = $('input[aria-label="Share link"]').value;
 const shareHash = shareLink.slice(shareLink.indexOf('#'));
 
@@ -127,15 +132,15 @@ const saved = mine.map((k) => [k, w.localStorage.getItem(k)]);
 mine.forEach((k) => w.localStorage.removeItem(k));
 await go('#/');
 await go(shareHash);
-await until(() => text().includes('I’ll get this'), 'friend view renders');
+await until(() => text().includes('Call dibs'), 'friend view renders');
 assertNoStrayText('friend view');
 assert.ok(text().includes('This list will be removed on'), 'friends see the deletion date');
 assert.ok(text().includes('Joe’s Birthday') && text().includes('Joe\'s wishlist'));
-assert.ok(text().includes('0 claimed'));
+assert.ok(text().includes('0 with dibs taken'));
 const hpCard = () => $$('.item').find((c) => c.querySelector('h3').textContent === 'Headphones');
 hpCard().querySelector('button.primary').click();
-await until(() => hpCard().textContent.includes('You’re getting this'), 'claimed');
-assert.ok(text().includes('1 claimed'));
+await until(() => hpCard().textContent.includes('You called dibs'), 'claimed');
+assert.ok(text().includes('1 with dibs taken'));
 // Ask a question.
 button('Ask a question anonymously').click();
 await until(() => $('.comment-form textarea'), 'question box');
@@ -143,10 +148,10 @@ fill($('.comment-form textarea'), 'Which colour?');
 submit($('.comment-form'));
 await until(() => text().includes('Which colour?'), 'question posted');
 // Undo, then re-claim.
-button('Undo').click();
-await until(() => hpCard().textContent.includes('I’ll get this'), 'unclaimed');
+button('Release dibs').click();
+await until(() => hpCard().textContent.includes('Call dibs'), 'unclaimed');
 hpCard().querySelector('button.primary').click();
-await until(() => hpCard().textContent.includes('You’re getting this'), 'claimed again');
+await until(() => hpCard().textContent.includes('You called dibs'), 'claimed again');
 
 // A second friend (no claim token) sees it as taken.
 const claims = Object.keys(w.localStorage).filter((k) => k.startsWith('wishlist:claims'));
@@ -154,7 +159,7 @@ const savedClaims = claims.map((k) => [k, w.localStorage.getItem(k)]);
 claims.forEach((k) => w.localStorage.removeItem(k));
 await go('#/');
 await go(shareHash);
-await until(() => text().includes('Someone is already getting this'), 'second friend sees claim');
+await until(() => text().includes('Dibs taken'), 'second friend sees claim');
 $$('.switch input')[0].click();
 await until(() => !$$('.item h3').some((h) => h.textContent === 'Headphones'), 'hide claimed works');
 savedClaims.forEach(([k, v]) => w.localStorage.setItem(k, v));
@@ -163,12 +168,12 @@ savedClaims.forEach(([k, v]) => w.localStorage.setItem(k, v));
 saved.forEach(([k, v]) => w.localStorage.setItem(k, v));
 await go(manageHash);
 await until(() => text().includes('Which colour?'), 'creator sees question');
-assert.ok(!text().includes('✓ Claimed'));
+assert.ok(!text().includes('✓ Dibs taken'));
 fill($('.comment-form textarea'), 'Black please');
 submit($('.comment-form'));
 await until(() => text().includes('Black please'), 'reply posted');
 $$('.switch input').at(-1).click();
-await until(() => text().includes('✓ Claimed'), 'spoilers shown when toggled');
+await until(() => text().includes('✓ Dibs taken'), 'spoilers shown when toggled');
 
 // Edit list details.
 button('Edit details').click();
@@ -186,7 +191,7 @@ await until(() => button('Delete list'), 'manage again');
 button('Delete list').click();
 await until(() => w.location.hash === '#/', 'back home after delete');
 await go(shareHash);
-await until(() => text().includes("Can't open this wishlist"), 'deleted list is gone');
+await until(() => text().includes("Can't open this list"), 'deleted list is gone');
 
 // Bad manage key.
 await go(manageHash.replace(/[0-9a-f]{6}$/, '000000'));

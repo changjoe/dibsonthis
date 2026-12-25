@@ -30,14 +30,14 @@ function dismissNewList(listId) {
 // mailto: link that opens the person's own email app with the links filled in.
 export function creatorMailto({ email, title, creatorLink, friendsLink, deleteOn }) {
   const body = [
-    `Here is the private creator link for your wishlist “${title}”.`,
+    `Here is the private creator link for your Dibs on This list “${title}”.`,
     'Open it to add, edit or remove items, change the list details, or delete the list. Keep it to yourself: anyone with this link can change the list.',
     '', creatorLink, '',
     'Link to send to friends and family:', friendsLink, '',
     deleteOn ? `The list will be deleted automatically on ${formatDate(deleteOn)}.` : '',
   ].join('\n');
   const to = email && EMAIL_RE.test(email) ? encodeURIComponent(email) : '';
-  return `mailto:${to}?subject=${encodeURIComponent(`Your wishlist creator link: ${title}`)}&body=${encodeURIComponent(body)}`;
+  return `mailto:${to}?subject=${encodeURIComponent(`Your Dibs on This creator link: ${title}`)}&body=${encodeURIComponent(body)}`;
 }
 
 export function listDetailsForm({ list = {}, submitLabel, onSubmit, onCancel, askEmail = false }) {
@@ -60,7 +60,7 @@ export function listDetailsForm({ list = {}, submitLabel, onSubmit, onCancel, as
     h('label', {}, 'Your name ', h('span', { class: 'hint' }, '(optional)'), owner),
     h('label', {}, 'Note to friends ', h('span', { class: 'hint' }, '(optional)'), desc),
     email && h('label', {}, 'Email my creator link to ', h('span', { class: 'hint' }, '(optional)'), email,
-      h('span', { class: 'hint block' }, 'After you create the list, a button opens your email app with your private creator link ready to send to yourself. This address isn’t saved anywhere.')),
+      h('span', { class: 'hint block' }, 'After you make the list, a button opens your email app with your private creator link ready to send to yourself. This address isn’t saved anywhere.')),
     retention,
     h('div', { class: 'actions' }, submit, onCancel && h('button', { type: 'button', onclick: onCancel }, 'Cancel')));
   form.addEventListener('submit', (e) => {
@@ -94,7 +94,7 @@ export async function renderManage(root, { api, store, listId, adminKey }) {
   }
   store.rememberList({ list_id: listId, admin_key: adminKey, share_id: doc.list.share_id, title: doc.list.title, occasion: doc.list.occasion, delete_on: doc.list.delete_on });
   let fresh = takeNewList(listId); // just created in this tab: show the creator link first
-  document.title = `${doc.list.title} · Wishlist`;
+  document.title = `${doc.list.title} · Dibs on This`;
 
   const refresh = async () => {
     if (editingId || editingList || addOpen) return; // don't wipe an open form
@@ -125,18 +125,22 @@ export async function renderManage(root, { api, store, listId, adminKey }) {
 
   const shareBox = () => {
     const link = shareUrl(doc.list.share_id);
+    // Opens the device's share sheet; browsers without one copy the link instead.
+    const shareList = () => navigator.share
+      ? navigator.share({ title: doc.list.title, url: link }).catch(() => {})
+      : copyText(link);
     const spoilers = h('input', { type: 'checkbox', checked: store.showSpoilers(listId) });
     spoilers.addEventListener('change', () => { store.setShowSpoilers(listId, spoilers.checked); render(); });
     return h('section', { class: 'card' },
       h('h2', {}, 'Share with friends and family'),
-      h('p', { class: 'muted small' }, 'Anyone with this link can see the list, mark items as bought and ask anonymous questions. They can’t edit anything.'),
+      h('p', { class: 'muted small' }, 'Anyone with this link can see the list, call dibs on items and ask anonymous questions. They can’t edit anything.'),
       h('div', { class: 'copy-row' },
         h('input', { type: 'text', readonly: true, value: link, 'aria-label': 'Share link', onfocus: (e) => e.target.select() }),
-        h('button', { type: 'button', class: 'primary', onclick: () => copyText(link) }, 'Copy'),
-        navigator.share && h('button', { type: 'button', onclick: () => navigator.share({ title: doc.list.title, url: link }).catch(() => {}) }, 'Share…')),
+        h('button', { type: 'button', class: 'primary', onclick: shareList }, 'Share my list'),
+        navigator.share && h('button', { type: 'button', onclick: () => copyText(link) }, 'Copy')),
       !api.backend.shared && h('p', { class: 'notice small' },
         'Demo mode: this list is saved only in this browser, so the share link works only here. Set up Supabase or the self-hosted server to share for real (see README).'),
-      h('label', { class: 'switch' }, spoilers, 'Show which items have been claimed (spoilers!)'));
+      h('label', { class: 'switch' }, spoilers, 'Show which items have dibs (spoilers!)'));
   };
 
   const comments = (item) => {
@@ -196,7 +200,7 @@ export async function renderManage(root, { api, store, listId, adminKey }) {
       h('div', {},
         h('div', { class: 'actions' },
           h('h3', {}, item.name),
-          showClaims && h('span', { class: `badge${item.claimed ? ' claimed' : ''}` }, item.claimed ? '✓ Claimed' : 'Not claimed yet'),
+          showClaims && h('span', { class: `badge${item.claimed ? ' claimed' : ''}` }, item.claimed ? '✓ Dibs taken' : 'No dibs yet'),
           h('span', { class: 'spacer' }),
           h('button', { type: 'button', class: 'handle', title: 'Drag to reorder', 'aria-hidden': 'true', tabindex: '-1' }, '⠿')),
         href && h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, new URL(href).hostname.replace(/^www\./, ''), ' ↗'),

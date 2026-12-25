@@ -5,8 +5,8 @@ export class ApiError extends Error {
 const MESSAGES = {
   forbidden: "This creator link isn't valid. Check you copied the whole link.",
   not_found: "This list or item doesn't exist any more. Lists are deleted automatically a while after their date.",
-  already_claimed: 'Someone else just claimed this one.',
-  not_your_claim: 'This item was claimed from a different browser, so it can only be undone there.',
+  already_claimed: 'Someone else just called dibs on this one.',
+  not_your_claim: 'Dibs on this item were called from a different browser, so they can only be released there.',
   title_required: 'Give the list a name.',
   name_required: 'Give the item a name.',
   body_required: 'Write something first.',
