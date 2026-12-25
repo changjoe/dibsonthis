@@ -4,7 +4,7 @@
 
 Occasion wishlists (birthday, Christmas, wedding…) with a separate page for friends and family.
 
-Live at **https://swiz.io/wishlist/**.
+Live at **https://dibsonthis.com/**. Links to its old address, swiz.io/wishlist, forward there.
 
 - **Creator** makes a list, adds items (name, purchase link, drag-and-drop picture, notes such as size or colour), reorders them, and shares one link.
 - **Friends and family** open that link, tap **“Call dibs”** to claim an item (others see it’s taken, not by whom), release their own dibs, and ask **anonymous questions** on an item. The creator can reply.
@@ -91,15 +91,14 @@ It’s fine to commit this key. It’s designed to be public, and on its own it 
 
 All routing is in the URL fragment (`#/…`), so no 404 fallback is needed, and the app works from a sub-path.
 
-### Serving it under your own domain (for example `swiz.io/wishlist/`)
+### Serving it under your own domain (for example `dibsonthis.com`)
 
-GitHub Pages serves project repos under the custom domain of your user site, so the repo name becomes the path.
+1. Verify the domain under your profile's **Settings → Pages**, using the TXT record GitHub shows. Keep the record.
+2. At your DNS provider, remove any parking records and point the apex at GitHub Pages: A records `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` and, for IPv6, AAAA records `2606:50c0:8000::153` to `2606:50c0:8003::153`. Add a `www` CNAME to `<you>.github.io`.
+3. In this repo's **Settings → Pages**, set **Custom domain** to the bare domain.
+4. Once GitHub has issued the certificate, tick **Enforce HTTPS**.
 
-1. Verify the domain under your profile's **Settings → Pages**, using the TXT record GitHub shows.
-2. Create a public `<you>.github.io` repo with a home page, and set its **Custom domain** to the bare domain. Leave this repo's custom domain empty.
-3. At your DNS provider, point the apex at GitHub Pages: A records `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` and AAAA records `2606:50c0:8000::153` to `2606:50c0:8003::153`. Add a `www` CNAME to `<you>.github.io`.
-4. Once the DNS check passes, tick **Enforce HTTPS**.
-5. Name this repo after the path you want (`wishlist` → `/wishlist/`).
+If the app already has users at another address, see [Moving to a new domain](#moving-to-a-new-domain) first.
 
 No app or Supabase change is needed: paths are relative, share links are built from the current address, and the Supabase API accepts any origin.
 
@@ -200,7 +199,7 @@ Questions carry no identity. The creator can reply (marked as the owner) and del
 
 ### Moving to a new domain
 
-Browsers keep saved lists and claim tokens per domain. When the app moves, the page in `handoff/` goes at the old address. It sends old links on, with this browser's saved lists and claim tokens in the URL fragment (`#/move/…`). `web/js/handoff.js` checks them, saves each one once, and opens the page the link was for.
+Browsers keep saved lists and claim tokens per domain. When the app moves, the page in `handoff/` goes at the old address (a copy is in `wishlist/` in the changjoe.github.io repo, which serves swiz.io). It sends old links on, with this browser's saved lists and claim tokens in the URL fragment (`#/move/…`). `web/js/handoff.js` checks them, saves each one once, and opens the page the link was for.
 
 ### Images
 
