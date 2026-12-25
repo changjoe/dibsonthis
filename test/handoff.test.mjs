@@ -20,14 +20,20 @@ function memStorage() {
   return s;
 }
 const source = fs.readFileSync(new URL('../handoff/handoff.js', import.meta.url), 'utf8');
-function openOldLink(localStorage, hash) {
-  let to;
-  vm.runInNewContext(source, { localStorage, location: { hash, replace: (u) => { to = u; } }, TextEncoder, btoa });
-  return new URL(to);
+// down: how many times the new site fails to answer first.
+async function openOldLink(localStorage, hash, down = 0) {
+  const wait = { hidden: true };
+  const to = await new Promise((resolve) => {
+    vm.runInNewContext(source, {
+      localStorage, TextEncoder, btoa, location: { hash, replace: resolve }, document: { getElementById: () => wait },
+      setTimeout: (fn) => setImmediate(fn), fetch: async () => { if (down-- > 0) throw new TypeError('no certificate yet'); },
+    });
+  });
+  return Object.assign(new URL(to), { waited: !wait.hidden });
 }
 const receive = (url, store) => receiveHandoff(url.hash.slice('#/move/'.length), store);
 
-test('old links bring saved lists and dibs along, once', () => {
+test('old links bring saved lists and dibs along, once', async () => {
   const oldSite = memStorage();
   globalThis.localStorage = oldSite;
   const old = createStore(BACKEND);
@@ -36,7 +42,7 @@ test('old links bring saved lists and dibs along, once', () => {
   old.setShowSpoilers(L1, true);
   old.saveClaim(ITEM, 'ef56');
 
-  const url = openOldLink(oldSite, '#/list/cd34');
+  const url = await openOldLink(oldSite, '#/list/cd34');
   assert.equal(url.origin, 'https://dibsonthis.com');
   assert.ok(url.hash.startsWith('#/move/'));
 
@@ -55,9 +61,16 @@ test('old links bring saved lists and dibs along, once', () => {
   assert.equal(store.claimToken(ITEM), null);
 });
 
-test('a browser with nothing saved keeps the plain link', () => {
-  assert.equal(openOldLink(memStorage(), '#/list/cd34').href, 'https://dibsonthis.com/#/list/cd34');
-  assert.equal(openOldLink(memStorage(), '').href, 'https://dibsonthis.com/');
+test('a browser with nothing saved keeps the plain link', async () => {
+  assert.equal((await openOldLink(memStorage(), '#/list/cd34')).href, 'https://dibsonthis.com/#/list/cd34');
+  assert.equal((await openOldLink(memStorage(), '')).href, 'https://dibsonthis.com/');
+});
+
+test('the old page waits until the new site answers', async () => {
+  assert.equal((await openOldLink(memStorage(), '#/list/cd34')).waited, false);
+  const url = await openOldLink(memStorage(), '#/list/cd34', 2);
+  assert.equal(url.waited, true);
+  assert.equal(url.href, 'https://dibsonthis.com/#/list/cd34');
 });
 
 test('bad payloads are ignored', () => {

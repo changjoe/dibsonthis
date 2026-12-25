@@ -16,5 +16,11 @@
       url = `${NEW_SITE}#/move/${b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
     }
   } catch { /* storage blocked: still forward the link */ }
-  location.replace(url);
+  // Wait until the new site answers over HTTPS (its certificate can take a
+  // while right after the switch), so nobody lands on a browser error.
+  const go = () => fetch(NEW_SITE, { mode: 'no-cors', cache: 'no-store' }).then(() => location.replace(url), () => {
+    document.getElementById('wait').hidden = false;
+    setTimeout(go, 15000);
+  });
+  go();
 })();
