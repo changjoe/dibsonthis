@@ -84,6 +84,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 /* Share box */
 .copy-row { display: flex; gap: 8px; margin: 4px 0 12px; }
 .copy-row input { margin: 0; font-family: ui-monospace, monospace; font-size: 0.85rem; }
+.copy-row button { white-space: nowrap; }
 .switch { display: flex; align-items: center; gap: 8px; font-weight: 500; margin: 0; }
 
 /* Dropzone */
