@@ -1,12 +1,14 @@
-# Wishlist
+# Dibs on This
+
+*Make a list. Share a link. Call dibs.*
 
 Occasion wishlists (birthday, Christmas, wedding…) with a separate page for friends and family.
 
 Live at **https://swiz.io/wishlist/**.
 
 - **Creator** makes a list, adds items (name, purchase link, drag-and-drop picture, notes such as size or colour), reorders them, and shares one link.
-- **Friends and family** open that link, tap **“I’ll get this”** to claim an item (others see it’s taken, not by whom), undo their own claim, and ask **anonymous questions** on an item. The creator can reply.
-- **No spoilers.** The creator doesn’t see what’s been claimed unless they switch on “Show which items have been claimed”. Previewing their own share page from the same device also hides claims.
+- **Friends and family** open that link, tap **“Call dibs”** to claim an item (others see it’s taken, not by whom), release their own dibs, and ask **anonymous questions** on an item. The creator can reply.
+- **No spoilers.** The creator doesn’t see what’s been claimed unless they switch on “Show which items have dibs”. Previewing their own share page from the same device also hides claims.
 - **No accounts.** Access works by capability links (details below).
 
 It’s a static front end (plain ES modules, no build step) with a **swappable storage layer**:

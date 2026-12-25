@@ -7,7 +7,8 @@
   <!-- connect-src https: lets the page reach Supabase (or any https API you point config.js at). -->
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'self'">
-  <title>Wishlist</title>
+  <title>Dibs on This</title>
+  <meta name="description" content="Make a list. Share a link. Call dibs.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/app.css">
   <script src="config.js"></script>
@@ -15,7 +16,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#/"><img src="favicon.svg" alt="" width="24" height="24"> Wishlist</a>
+    <a class="brand" href="#/"><img src="favicon.svg" alt="" width="24" height="24"> Dibs on This</a>
     <span id="mode-badge" class="mode-badge" hidden></span>
   </header>
   <main id="app" class="container" aria-live="polite">

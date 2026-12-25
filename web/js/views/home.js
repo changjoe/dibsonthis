@@ -4,14 +4,14 @@ import { isExpired } from '../retention.js';
 
 export function renderHome(root, { api, store }) {
   delete root.dataset.occasion;
-  document.title = 'Wishlist';
+  document.title = 'Dibs on This';
   // Lists past their deletion date are gone from the database too.
   for (const l of store.myLists()) if (l.delete_on && isExpired(l.delete_on)) store.forgetList(l.list_id);
   const mine = store.myLists();
   mount(root,
     h('div', { class: 'hero' },
-      h('h1', {}, 'Make a wishlist for any occasion'),
-      h('p', { class: 'muted' }, 'Add what you’d love to get, then send one link to friends and family. They can mark what they’re buying and ask questions anonymously, and you won’t see what’s been claimed.'),
+      h('h1', {}, 'Make a list. Share a link. Call dibs.'),
+      h('p', { class: 'muted' }, 'Add what you’d love to get for any occasion, then send one link to friends and family. They can call dibs on what they’re buying and ask questions anonymously, and you won’t see which items have dibs.'),
       h('p', { class: 'muted small' }, 'You get a private creator link to edit or delete your list later. Lists are deleted automatically a month after their date, or 3 months after they’re created if they have no date.')),
     !api.backend.shared && h('p', { class: 'notice small' },
       'Demo mode: lists are saved only in this browser. To share lists with others, connect Supabase or the self-hosted server (see README).'),
@@ -28,7 +28,7 @@ export function renderHome(root, { api, store }) {
     h('section', { class: 'card' },
       h('h2', {}, 'Start a new list'),
       listDetailsForm({
-        submitLabel: 'Create list',
+        submitLabel: 'Make a list',
         askEmail: true,
         onSubmit: async ({ creator_email, ...f }) => {
           try {
