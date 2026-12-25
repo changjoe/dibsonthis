@@ -6,6 +6,7 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 export function createStore(backendId) {
   const MINE = `wishlist:mine:${backendId}`;
   const CLAIMS = `wishlist:claims:${backendId}`;
+  const MOVED = `wishlist:moved:${backendId}`;
   return {
     myLists: () => read(MINE, []),
     rememberList(entry) {
@@ -25,5 +26,26 @@ export function createStore(backendId) {
 
     showSpoilers: (listId) => read(`wishlist:spoilers:${listId}`, false),
     setShowSpoilers: (listId, v) => write(`wishlist:spoilers:${listId}`, !!v),
+
+    // Lists and claims handed over from the app's old address. Each is taken
+    // once, so reopening an old link can't bring back a forgotten list or
+    // released dibs. What's already saved here wins.
+    importMoved({ lists, claims }) {
+      const seen = new Set(read(MOVED, []));
+      const mine = read(MINE, []);
+      for (const { spoilers, ...l } of lists) {
+        if (seen.has(l.list_id)) continue;
+        seen.add(l.list_id);
+        if (mine.some((m) => m.list_id === l.list_id)) continue;
+        mine.push({ ...l, saved_at: new Date().toISOString() });
+        if (spoilers) write(`wishlist:spoilers:${l.list_id}`, true);
+      }
+      const tokens = read(CLAIMS, {});
+      for (const [id, tok] of claims) {
+        if (!seen.has(id)) tokens[id] ??= tok;
+        seen.add(id);
+      }
+      write(MINE, mine); write(CLAIMS, tokens); write(MOVED, [...seen]);
+    },
   };
 }

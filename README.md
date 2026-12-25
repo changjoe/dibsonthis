@@ -25,6 +25,7 @@ web/                  static front end (this folder is what GitHub Pages serves)
   js/api.js           storage-agnostic API used by the UI
   js/backends/        local.js (localStorage), rpc.js (Supabase + self-hosted)
   js/views/           home, manage (creator), share (friends), item form
+handoff/              page for the app's old address: forwards links and saved lists to dibsonthis.com
 supabase/schema.sql   tables + RLS + RPC functions (the whole Supabase API)
 supabase/export.sql   export for moving to self-hosting
 server/               self-hosted server: procedures.js (SQLite), server.js (HTTP), import.js
@@ -196,6 +197,10 @@ The rule lives in `web/js/retention.js` (browser, in-browser backend, self-hoste
 ### Anonymous questions
 
 Questions carry no identity. The creator can reply (marked as the owner) and delete any comment, for moderation. Friends see a hint that the owner reads questions, so keep surprises vague.
+
+### Moving to a new domain
+
+Browsers keep saved lists and claim tokens per domain. When the app moves, the page in `handoff/` goes at the old address. It sends old links on, with this browser's saved lists and claim tokens in the URL fragment (`#/move/…`). `web/js/handoff.js` checks them, saves each one once, and opens the page the link was for.
 
 ### Images
 
